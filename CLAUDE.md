@@ -8,8 +8,16 @@ everything else is workspace scaffolding.
 
 ## HARD RULES
 
-- **Credentials are hardcoded in `.replit`** under `[userenv.shared]` (a GitHub PAT) —
-  never copy them into code, docs, or commits; they should be revoked/moved to secrets.
+- **Never put tokens, API keys or passwords in `.replit`.** `.replit` is committed, and
+  this repo is **public**, so anything in `[userenv.shared]` is readable by anyone.
+  Only non-secret config belongs there (`CONTACT_SPREADSHEET_ID`, `CONTACT_NOTIFY_EMAIL`).
+  Secrets go in Replit **Secrets** (not committed) and, for production, in the Vercel
+  project's Environment Variables; Vercel never reads `.replit`.
+- Two GitHub personal access tokens used to sit in `.replit` (`Github = "ghp_…"`, and a
+  second one pasted in as a variable *name*). Nothing in the build or runtime read them,
+  and they were removed, but they remain in git history: treat them as compromised.
+  Never copy, print or use them. If Replit shows them as env vars, delete them there
+  too, or Replit may write them back into `.replit` on its next commit.
 - **pnpm only**: the root `preinstall` script deletes `package-lock.json`/`yarn.lock`
   and exits non-zero for any other package manager.
 
