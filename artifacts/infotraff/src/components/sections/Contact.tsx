@@ -6,24 +6,47 @@ import { Textarea } from "@/components/ui/textarea";
 import { Building2, Mail, CalendarCheck } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
+// LinkedIn Campaign Manager conversion for a completed demo request.
+const LINKEDIN_DEMO_CONVERSION_ID = 33737401;
+
+const EMPTY_FORM = {
+  name: "",
+  company: "",
+  email: "",
+  phone: "",
+  industry: "",
+  message: "",
+  // Honeypot: hidden from people, so only bots fill it in.
+  website: "",
+};
+
 export function Contact() {
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [form, setForm] = useState({
-    name: "",
-    company: "",
-    email: "",
-    phone: "",
-    industry: "",
-    message: "",
-  });
+  const [form, setForm] = useState(EMPTY_FORM);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
   };
 
+  const showSuccess = () => {
+    toast({
+      title: "Request received!",
+      description: "Our team will reach out within 24 hours to schedule your demo.",
+    });
+    setForm(EMPTY_FORM);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    // A filled honeypot means a bot: show the normal success message so it learns
+    // nothing, but send nothing to the API and fire no LinkedIn conversion.
+    if (form.website.trim() !== "") {
+      showSuccess();
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       const res = await fetch(`${import.meta.env.VITE_API_URL}/api/contact`, {
@@ -36,11 +59,17 @@ export function Contact() {
         throw new Error("Server error");
       }
 
-      toast({
-        title: "Request received!",
-        description: "Our team will reach out within 24 hours to schedule your demo.",
-      });
-      setForm({ name: "", company: "", email: "", phone: "", industry: "", message: "" });
+      showSuccess();
+
+      // Count the conversion only now that the API has accepted the request.
+      // Kept apart so a tracking failure never shows the visitor an error.
+      try {
+        if (typeof window.lintrk === "function") {
+          window.lintrk("track", { conversion_id: LINKEDIN_DEMO_CONVERSION_ID });
+        }
+      } catch {
+        // Ignore: tracking must not affect the form.
+      }
     } catch {
       toast({
         title: "Something went wrong",
@@ -101,6 +130,22 @@ export function Contact() {
           >
             <h3 className="text-2xl font-bold text-white mb-6">Request a Demo</h3>
             <form onSubmit={handleSubmit} className="space-y-5">
+              {/* Honeypot: off-screen rather than display:none, which some bots skip. */}
+              <div
+                aria-hidden="true"
+                className="absolute -left-[10000px] top-auto w-px h-px overflow-hidden"
+              >
+                <label htmlFor="contact-website">Website (leave this empty)</label>
+                <input
+                  id="contact-website"
+                  type="text"
+                  name="website"
+                  value={form.website}
+                  onChange={handleChange}
+                  tabIndex={-1}
+                  autoComplete="off"
+                />
+              </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <label className="text-sm font-medium text-white">Full Name</label>
