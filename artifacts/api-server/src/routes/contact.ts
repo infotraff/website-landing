@@ -91,7 +91,18 @@ async function sendNotificationEmail(data: ContactPayload) {
 }
 
 router.post('/contact', async (req, res) => {
-  const { name, company, email, phone, industry, message } = req.body as ContactPayload;
+  const { name, company, email, phone, industry, message, website } = (req.body ?? {}) as ContactPayload & {
+    website?: unknown;
+  };
+
+  // Honeypot: the form's hidden "website" field is only ever filled by bots.
+  // Write no sheet row and send no emails, but answer as if it worked so the bot
+  // learns nothing.
+  if (website != null && String(website).trim() !== '') {
+    console.warn('[contact] Honeypot field filled; dropping submission');
+    res.json({ success: true });
+    return;
+  }
 
   if (!name || !company || !email) {
     res.status(400).json({ error: 'name, company, and email are required' });
